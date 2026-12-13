@@ -336,6 +336,10 @@ to stderr:
 [TIME] total compile input.c: 0.089s
 ```
 
+### Debug IR Dump
+
+Set `CCC_DUMP_IR=1` in the environment to print intermediate representation to stderr
+
 ### Diagnostic Engine Threading
 
 The diagnostic engine (`DiagnosticEngine`) owns the source manager and is

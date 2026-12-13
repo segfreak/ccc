@@ -557,3 +557,575 @@ impl Terminator {
         used
     }
 }
+
+
+use std::fmt::{self, Display, Formatter};
+
+impl Display for Value {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        write!(f, "%{}", self.0)
+    }
+}
+
+impl Display for Operand {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Value(value) => Display::fmt(value, f),
+            Self::Const(value) => write!(f, "{value:?}"),
+        }
+    }
+}
+
+impl Display for CallInfo {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        if self.is_sret {
+            write!(f, "sret ")?;
+        }
+
+        if self.is_fastcall {
+            write!(f, "fastcall ")?;
+        }
+
+        write!(f, "{} (", self.return_type)?;
+
+        for (i, arg) in self.args.iter().enumerate() {
+            if i != 0 {
+                write!(f, ", ")?;
+            }
+
+            if let Some(ty) = self.arg_types.get(i) {
+                write!(f, "{ty} ")?;
+            }
+
+            write!(f, "{arg}")?;
+        }
+
+        write!(f, ")")?;
+
+        if self.is_variadic {
+            write!(f, " variadic")?;
+        }
+
+        Ok(())
+    }
+}
+
+impl Display for Instruction {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        use Instruction::*;
+
+        let dest = |f: &mut Formatter<'_>, value: Value| {
+            write!(f, "{value} = ")
+        };
+
+        match self {
+            Alloca {
+                dest: d,
+                ty,
+                size,
+                align,
+                volatile,
+            } => {
+                dest(f, *d)?;
+                write!(f, "alloca {ty}, size {size}")?;
+
+                if *align != 0 {
+                    write!(f, ", align {align}")?;
+                }
+
+                if *volatile {
+                    write!(f, ", volatile")?;
+                }
+            }
+
+            DynAlloca { dest: d, size, align } => {
+                dest(f, *d)?;
+                write!(f, "dynalloca {size}, align {align}")?;
+            }
+
+            Store {
+                val,
+                ptr,
+                ty,
+                seg_override,
+            } => {
+                write!(f, "store {ty} {val}, {ptr}")?;
+
+                if *seg_override != AddressSpace::Default {
+                    write!(f, " [segment: {seg_override:?}]")?;
+                }
+            }
+
+            Load {
+                dest: d,
+                ptr,
+                ty,
+                seg_override,
+            } => {
+                dest(f, *d)?;
+                write!(f, "load {ty} {ptr}")?;
+
+                if *seg_override != AddressSpace::Default {
+                    write!(f, " [segment: {seg_override:?}]")?;
+                }
+            }
+
+            BinOp {
+                dest: d,
+                op,
+                lhs,
+                rhs,
+                ty,
+            } => {
+                dest(f, *d)?;
+                write!(f, "{op:?} {ty} {lhs}, {rhs}")?;
+            }
+
+            UnaryOp {
+                dest: d,
+                op,
+                src,
+                ty,
+            } => {
+                dest(f, *d)?;
+                write!(f, "{op:?} {ty} {src}")?;
+            }
+
+            Cmp {
+                dest: d,
+                op,
+                lhs,
+                rhs,
+                ty,
+            } => {
+                dest(f, *d)?;
+                write!(f, "cmp {op:?} {ty} {lhs}, {rhs}")?;
+            }
+
+            Call { func, info } => {
+                if let Some(d) = info.dest {
+                    dest(f, d)?;
+                }
+
+                write!(f, "call {func} {info}")?;
+            }
+
+            CallIndirect { func_ptr, info } => {
+                if let Some(d) = info.dest {
+                    dest(f, d)?;
+                }
+
+                write!(f, "call_indirect {func_ptr} {info}")?;
+            }
+
+            GetElementPtr {
+                dest: d,
+                base,
+                offset,
+                ty,
+            } => {
+                dest(f, *d)?;
+                write!(f, "gep {ty} {base}, {offset}")?;
+            }
+
+            Cast {
+                dest: d,
+                src,
+                from_ty,
+                to_ty,
+            } => {
+                dest(f, *d)?;
+                write!(f, "cast {from_ty} {src} to {to_ty}")?;
+            }
+
+            Copy { dest: d, src } => {
+                dest(f, *d)?;
+                write!(f, "copy {src}")?;
+            }
+
+            GlobalAddr { dest: d, name } => {
+                dest(f, *d)?;
+                write!(f, "global_addr @{name}")?;
+            }
+
+            Memcpy { dest: d, src, size } => {
+                write!(f, "memcpy {d}, {src}, {size}")?;
+            }
+
+            VaArg {
+                dest: d,
+                va_list_ptr,
+                result_ty,
+            } => {
+                dest(f, *d)?;
+                write!(f, "va_arg {va_list_ptr}, {result_ty}")?;
+            }
+
+            VaArgStruct {
+                dest_ptr,
+                va_list_ptr,
+                size,
+                eightbyte_classes,
+            } => {
+                write!(
+                    f,
+                    "va_arg_struct {dest_ptr}, {va_list_ptr}, size {size}"
+                )?;
+
+                if !eightbyte_classes.is_empty() {
+                    write!(f, ", classes {eightbyte_classes:?}")?;
+                }
+            }
+
+            VaStart { va_list_ptr } => {
+                write!(f, "va_start {va_list_ptr}")?;
+            }
+
+            VaEnd { va_list_ptr } => {
+                write!(f, "va_end {va_list_ptr}")?;
+            }
+
+            VaCopy { dest_ptr, src_ptr } => {
+                write!(f, "va_copy {dest_ptr}, {src_ptr}")?;
+            }
+
+            AtomicRmw {
+                dest: d,
+                op,
+                ptr,
+                val,
+                ty,
+                ordering,
+            } => {
+                dest(f, *d)?;
+                write!(
+                    f,
+                    "atomicrmw {op:?} {ty} {ptr}, {val} {ordering:?}"
+                )?;
+            }
+
+            AtomicCmpxchg {
+                dest: d,
+                ptr,
+                expected,
+                desired,
+                ty,
+                success_ordering,
+                failure_ordering,
+                returns_bool,
+            } => {
+                dest(f, *d)?;
+                write!(
+                    f,
+                    "cmpxchg {ty} {ptr}, {expected}, {desired} \
+                     success {success_ordering:?} \
+                     failure {failure_ordering:?}"
+                )?;
+
+                if *returns_bool {
+                    write!(f, " returns_bool")?;
+                }
+            }
+
+            AtomicLoad {
+                dest: d,
+                ptr,
+                ty,
+                ordering,
+            } => {
+                dest(f, *d)?;
+                write!(f, "atomic_load {ty} {ptr} {ordering:?}")?;
+            }
+
+            AtomicStore {
+                ptr,
+                val,
+                ty,
+                ordering,
+            } => {
+                write!(
+                    f,
+                    "atomic_store {ty} {ptr}, {val} {ordering:?}"
+                )?;
+            }
+
+            Fence { ordering } => {
+                write!(f, "fence {ordering:?}")?;
+            }
+
+            Phi {
+                dest: d,
+                ty,
+                incoming,
+            } => {
+                dest(f, *d)?;
+                write!(f, "phi {ty} ")?;
+
+                for (i, (operand, block)) in incoming.iter().enumerate() {
+                    if i != 0 {
+                        write!(f, ", ")?;
+                    }
+
+                    write!(f, "[{operand}, {block}]")?;
+                }
+            }
+
+            LabelAddr { dest: d, label } => {
+                dest(f, *d)?;
+                write!(f, "label_addr {label}")?;
+            }
+
+            GetReturnF64Second { dest: d } => {
+                dest(f, *d)?;
+                write!(f, "get_return_f64_second")?;
+            }
+
+            SetReturnF64Second { src } => {
+                write!(f, "set_return_f64_second {src}")?;
+            }
+
+            GetReturnF32Second { dest: d } => {
+                dest(f, *d)?;
+                write!(f, "get_return_f32_second")?;
+            }
+
+            SetReturnF32Second { src } => {
+                write!(f, "set_return_f32_second {src}")?;
+            }
+
+            GetReturnF128Second { dest: d } => {
+                dest(f, *d)?;
+                write!(f, "get_return_f128_second")?;
+            }
+
+            SetReturnF128Second { src } => {
+                write!(f, "set_return_f128_second {src}")?;
+            }
+
+            InlineAsm {
+                template,
+                outputs,
+                inputs,
+                clobbers,
+                operand_types,
+                goto_labels,
+                input_symbols,
+                seg_overrides,
+            } => {
+                write!(f, "inline_asm \"{}\"", template.escape_debug())?;
+
+                if !outputs.is_empty() {
+                    write!(f, " outputs [")?;
+
+                    for (i, (constraint, value, name)) in
+                        outputs.iter().enumerate()
+                    {
+                        if i != 0 {
+                            write!(f, ", ")?;
+                        }
+
+                        write!(f, "{constraint} {value}")?;
+
+                        if let Some(name) = name {
+                            write!(f, " ({name})")?;
+                        }
+                    }
+
+                    write!(f, "]")?;
+                }
+
+                if !inputs.is_empty() {
+                    write!(f, " inputs [")?;
+
+                    for (i, (constraint, operand, name)) in
+                        inputs.iter().enumerate()
+                    {
+                        if i != 0 {
+                            write!(f, ", ")?;
+                        }
+
+                        write!(f, "{constraint} {operand}")?;
+
+                        if let Some(name) = name {
+                            write!(f, " ({name})")?;
+                        }
+                    }
+
+                    write!(f, "]")?;
+                }
+
+                if !clobbers.is_empty() {
+                    write!(f, " clobbers {clobbers:?}")?;
+                }
+
+                if !operand_types.is_empty() {
+                    write!(f, " operand_types {operand_types:?}")?;
+                }
+
+                if !goto_labels.is_empty() {
+                    write!(f, " goto [")?;
+
+                    for (i, (name, block)) in goto_labels.iter().enumerate() {
+                        if i != 0 {
+                            write!(f, ", ")?;
+                        }
+
+                        write!(f, "{name}: {block}")?;
+                    }
+
+                    write!(f, "]")?;
+                }
+
+                if !input_symbols.is_empty() {
+                    write!(f, " input_symbols {input_symbols:?}")?;
+                }
+
+                if !seg_overrides.is_empty() {
+                    write!(f, " seg_overrides {seg_overrides:?}")?;
+                }
+            }
+
+            Intrinsic {
+                dest: d,
+                op,
+                dest_ptr,
+                args,
+            } => {
+                if let Some(d) = d {
+                    dest(f, *d)?;
+                }
+
+                write!(f, "intrinsic {op:?}(")?;
+
+                for (i, arg) in args.iter().enumerate() {
+                    if i != 0 {
+                        write!(f, ", ")?;
+                    }
+
+                    write!(f, "{arg}")?;
+                }
+
+                write!(f, ")")?;
+
+                if let Some(ptr) = dest_ptr {
+                    write!(f, " -> {ptr}")?;
+                }
+            }
+
+            Select {
+                dest: d,
+                cond,
+                true_val,
+                false_val,
+                ty,
+            } => {
+                dest(f, *d)?;
+                write!(
+                    f,
+                    "select {ty} {cond}, {true_val}, {false_val}"
+                )?;
+            }
+
+            StackSave { dest: d } => {
+                dest(f, *d)?;
+                write!(f, "stacksave")?;
+            }
+
+            StackRestore { ptr } => {
+                write!(f, "stackrestore {ptr}")?;
+            }
+
+            ParamRef {
+                dest: d,
+                param_idx,
+                ty,
+            } => {
+                dest(f, *d)?;
+                write!(f, "paramref {param_idx} : {ty}")?;
+            }
+        }
+
+        Ok(())
+    }
+}
+
+impl Display for Terminator {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Return(Some(value)) => {
+                write!(f, "ret {value}")
+            }
+
+            Self::Return(None) => {
+                write!(f, "ret void")
+            }
+
+            Self::Branch(target) => {
+                write!(f, "br {target}")
+            }
+
+            Self::CondBranch {
+                cond,
+                true_label,
+                false_label,
+            } => {
+                write!(
+                    f,
+                    "br {cond}, {true_label}, {false_label}"
+                )
+            }
+
+            Self::IndirectBranch {
+                target,
+                possible_targets,
+            } => {
+                write!(f, "indirectbr {target}, [")?;
+
+                for (i, block) in possible_targets.iter().enumerate() {
+                    if i != 0 {
+                        write!(f, ", ")?;
+                    }
+
+                    write!(f, "{block}")?;
+                }
+
+                write!(f, "]")
+            }
+
+            Self::Switch {
+                val,
+                cases,
+                default,
+                ty,
+            } => {
+                write!(f, "switch {ty} {val}, default {default} [")?;
+
+                for (i, (value, block)) in cases.iter().enumerate() {
+                    if i != 0 {
+                        write!(f, ", ")?;
+                    }
+
+                    write!(f, "{value}: {block}")?;
+                }
+
+                write!(f, "]")
+            }
+
+            Self::Unreachable => {
+                write!(f, "unreachable")
+            }
+        }
+    }
+}
+
+impl Display for BasicBlock {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        writeln!(f, "{}:", self.label)?;
+
+        for instruction in &self.instructions {
+            writeln!(f, "  {instruction}")?;
+        }
+
+        write!(f, "  {}", self.terminator)
+    }
+}

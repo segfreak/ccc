@@ -1888,3 +1888,94 @@ impl IrType {
         }
     }
 }
+
+impl std::fmt::Display for IrType {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let name = match self {
+            Self::I8   => "i8",
+            Self::I16  => "i16",
+            Self::I32  => "i32",
+            Self::I64  => "i64",
+            Self::I128 => "i128",
+
+            Self::U8   => "u8",
+            Self::U16  => "u16",
+            Self::U32  => "u32",
+            Self::U64  => "u64",
+            Self::U128 => "u128",
+
+            Self::F32  => "f32",
+            Self::F64  => "f64",
+            Self::F128 => "f128",
+
+            Self::Ptr  => "ptr",
+            Self::Void => "void",
+        };
+
+        f.write_str(name)
+    }
+}
+
+impl std::fmt::Display for EightbyteClass {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::NoClass => "no_class",
+            Self::Sse     => "sse",
+            Self::Integer => "integer",
+        })
+    }
+}
+
+impl std::fmt::Display for RiscvFloatClass {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::OneFloat { is_double } => {
+                write!(f, "one_float({})", if *is_double { "f64" } else { "f32" })
+            }
+
+            Self::TwoFloats {
+                lo_is_double,
+                hi_is_double,
+            } => {
+                write!(
+                    f,
+                    "two_floats({}, {})",
+                    if *lo_is_double { "f64" } else { "f32" },
+                    if *hi_is_double { "f64" } else { "f32" },
+                )
+            }
+
+            Self::FloatAndInt {
+                float_is_double,
+                float_offset,
+                int_offset,
+                int_size,
+            } => {
+                write!(
+                    f,
+                    "float_and_int(float={}, float_offset={}, int_offset={}, int_size={})",
+                    if *float_is_double { "f64" } else { "f32" },
+                    float_offset,
+                    int_offset,
+                    int_size,
+                )
+            }
+
+            Self::IntAndFloat {
+                float_is_double,
+                int_offset,
+                int_size,
+                float_offset,
+            } => {
+                write!(
+                    f,
+                    "int_and_float(float={}, int_offset={}, int_size={}, float_offset={})",
+                    if *float_is_double { "f64" } else { "f32" },
+                    int_offset,
+                    int_size,
+                    float_offset,
+                )
+            }
+        }
+    }
+}

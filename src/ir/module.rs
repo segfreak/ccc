@@ -337,3 +337,316 @@ impl IrFunction {
         max_id
     }
 }
+
+
+use std::fmt::{self, Display, Formatter};
+
+impl Display for IrModule {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        for global in &self.globals {
+            writeln!(f, "{global}")?;
+        }
+
+        for function in &self.functions {
+            writeln!(f, "{function}")?;
+        }
+
+        for (label, value) in &self.string_literals {
+            writeln!(f, "@{label} = string {value:?}")?;
+        }
+
+        for (label, chars) in &self.wide_string_literals {
+            writeln!(f, "@{label} = wide_string {chars:?}")?;
+        }
+
+        for (label, chars) in &self.char16_string_literals {
+            writeln!(f, "@{label} = char16_string {chars:?}")?;
+        }
+
+        for constructor in &self.constructors {
+            writeln!(f, "constructor @{constructor}")?;
+        }
+
+        for destructor in &self.destructors {
+            writeln!(f, "destructor @{destructor}")?;
+        }
+
+        for (alias, target, is_weak) in &self.aliases {
+            writeln!(
+                f,
+                "@{alias} = alias {}@{target}",
+                if *is_weak { "weak " } else { "" }
+            )?;
+        }
+
+        for asm in &self.toplevel_asm {
+            writeln!(f, "asm!({asm:?})")?;
+        }
+
+        for (name, is_weak, visibility) in &self.symbol_attrs {
+            write!(f, "symbol @{name}")?;
+
+            if *is_weak {
+                write!(f, " weak")?;
+            }
+
+            if let Some(visibility) = visibility {
+                write!(f, " visibility({visibility})")?;
+            }
+
+            writeln!(f)?;
+        }
+
+        for (name, version) in &self.symver_directives {
+            writeln!(f, "symver @{name}, {version:?}")?;
+        }
+
+        Ok(())
+    }
+}
+
+impl Display for IrFunction {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        if self.is_declaration {
+            write!(f, "declare ")?;
+        } else {
+            write!(f, "define ")?;
+        }
+
+        if self.is_static {
+            write!(f, "static ")?;
+        }
+
+        if self.is_inline {
+            write!(f, "inline ")?;
+        }
+
+        if self.is_always_inline {
+            write!(f, "always_inline ")?;
+        }
+
+        if self.is_noinline {
+            write!(f, "noinline ")?;
+        }
+
+        if self.is_weak {
+            write!(f, "weak ")?;
+        }
+
+        if self.is_naked {
+            write!(f, "naked ")?;
+        }
+
+        if self.is_fastcall {
+            write!(f, "fastcall ")?;
+        }
+
+        write!(f, "{} @{}(", self.return_type, self.name)?;
+
+        for (index, param) in self.params.iter().enumerate() {
+            if index != 0 {
+                write!(f, ", ")?;
+            }
+
+            write!(f, "{}", param.ty)?;
+
+            if let Some(size) = param.struct_size {
+                write!(f, " [size={size}]")?;
+            }
+
+            if let Some(align) = param.struct_align {
+                write!(f, " [align={align}]")?;
+            }
+        }
+
+        if self.is_variadic {
+            if !self.params.is_empty() {
+                write!(f, ", ")?;
+            }
+
+            write!(f, "...")?;
+        }
+
+        write!(f, ")")?;
+
+        if self.uses_sret {
+            write!(f, " sret")?;
+        }
+
+        if self.is_gnu_inline_def {
+            write!(f, " gnu_inline")?;
+        }
+
+        if let Some(section) = &self.section {
+            write!(f, " section({section:?})")?;
+        }
+
+        if let Some(visibility) = &self.visibility {
+            write!(f, " visibility({visibility})")?;
+        }
+
+        if self.is_used {
+            write!(f, " used")?;
+        }
+
+        if self.is_declaration {
+            return Ok(());
+        }
+
+        writeln!(f, " {{")?;
+
+        for block in &self.blocks {
+            writeln!(f, "{block}")?;
+        }
+
+        writeln!(f, "}}")
+    }
+}
+
+impl Display for IrParam {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        write!(f, "{}", self.ty)?;
+
+        if let Some(size) = self.struct_size {
+            write!(f, " [size={size}]")?;
+        }
+
+        if let Some(align) = self.struct_align {
+            write!(f, " [align={align}]")?;
+        }
+
+        if !self.struct_eightbyte_classes.is_empty() {
+            write!(
+                f,
+                " [eightbyte={:?}]",
+                self.struct_eightbyte_classes
+            )?;
+        }
+
+        if let Some(class) = &self.riscv_float_class {
+            write!(f, " [riscv_float={class:?}]")?;
+        }
+
+        Ok(())
+    }
+}
+
+impl Display for IrGlobal {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        write!(f, "@{} = ", self.name)?;
+
+        if self.is_extern {
+            write!(f, "extern ")?;
+        }
+
+        if self.is_static {
+            write!(f, "static ")?;
+        }
+
+        if self.is_weak {
+            write!(f, "weak ")?;
+        }
+
+        if self.is_common {
+            write!(f, "common ")?;
+        }
+
+        if self.is_thread_local {
+            write!(f, "thread_local ")?;
+        }
+
+        if self.is_const {
+            write!(f, "constant ")?;
+        }
+
+        if self.is_used {
+            write!(f, "used ")?;
+        }
+
+        write!(
+            f,
+            "{} size={} align={}",
+            self.ty, self.size, self.align
+        )?;
+
+        if self.has_explicit_align {
+            write!(f, " explicit_align")?;
+        }
+
+        if let Some(section) = &self.section {
+            write!(f, " section({section:?})")?;
+        }
+
+        if let Some(visibility) = &self.visibility {
+            write!(f, " visibility({visibility})")?;
+        }
+
+        if !self.is_extern {
+            write!(f, " = {}", self.init)?;
+        }
+
+        Ok(())
+    }
+}
+
+impl Display for GlobalInit {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Zero => write!(f, "zeroinitializer"),
+
+            Self::Scalar(value) => write!(f, "{value}"),
+
+            Self::Array(values) => {
+                write!(f, "[")?;
+
+                for (index, value) in values.iter().enumerate() {
+                    if index != 0 {
+                        write!(f, ", ")?;
+                    }
+
+                    write!(f, "{value}")?;
+                }
+
+                write!(f, "]")
+            }
+
+            Self::String(value) => {
+                write!(f, "string {value:?}")
+            }
+
+            Self::WideString(values) => {
+                write!(f, "wide_string {values:?}")
+            }
+
+            Self::Char16String(values) => {
+                write!(f, "char16_string {values:?}")
+            }
+
+            Self::GlobalAddr(name) => {
+                write!(f, "@{name}")
+            }
+
+            Self::GlobalAddrOffset(name, offset) => {
+                write!(f, "(@{name} + {offset})")
+            }
+
+            Self::Compound(values) => {
+                write!(f, "{{")?;
+
+                for (index, value) in values.iter().enumerate() {
+                    if index != 0 {
+                        write!(f, ", ")?;
+                    }
+
+                    write!(f, "{value}")?;
+                }
+
+                write!(f, "}}")
+            }
+
+            Self::GlobalLabelDiff(label1, label2, size) => {
+                write!(f, "label_diff(@{label1}, @{label2}, {size})")
+            }
+        }
+    }
+}

@@ -642,3 +642,59 @@ impl IrConst {
         }
     }
 }
+
+use std::fmt::{self, Display, Formatter};
+
+impl Display for IrConst {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::I8(v) => write!(f, "{v}"),
+            Self::I16(v) => write!(f, "{v}"),
+            Self::I32(v) => write!(f, "{v}"),
+            Self::I64(v) => write!(f, "{v}"),
+            Self::I128(v) => write!(f, "{v}"),
+
+            Self::F32(v) => write!(f, "{v}"),
+            Self::F64(v) => write!(f, "{v}"),
+
+            Self::LongDouble(value, bytes) => {
+                write!(f, "f128({value}; 0x")?;
+
+                for byte in bytes.iter().rev() {
+                    write!(f, "{byte:02x}")?;
+                }
+
+                write!(f, ")")
+            }
+
+            Self::Zero => write!(f, "0"),
+        }
+    }
+}
+
+impl Display for ConstHashKey {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::I8(v) => write!(f, "i8({v})"),
+            Self::I16(v) => write!(f, "i16({v})"),
+            Self::I32(v) => write!(f, "i32({v})"),
+            Self::I64(v) => write!(f, "i64({v})"),
+            Self::I128(v) => write!(f, "i128({v})"),
+
+            Self::F32(bits) => write!(f, "f32(0x{bits:08x})"),
+            Self::F64(bits) => write!(f, "f64(0x{bits:016x})"),
+
+            Self::LongDouble(bytes) => {
+                write!(f, "f128(0x")?;
+
+                for byte in bytes.iter().rev() {
+                    write!(f, "{byte:02x}")?;
+                }
+
+                write!(f, ")")
+            }
+
+            Self::Zero => write!(f, "zero"),
+        }
+    }
+}

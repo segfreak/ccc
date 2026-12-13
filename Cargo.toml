@@ -9,22 +9,6 @@ autobins = false
 name = "ccc"
 path = "src/main.rs"
 
-[[bin]]
-name = "ccc-x86"
-path = "src/bin/ccc_x86.rs"
-
-[[bin]]
-name = "ccc-arm"
-path = "src/bin/ccc_arm.rs"
-
-[[bin]]
-name = "ccc-riscv"
-path = "src/bin/ccc_riscv.rs"
-
-[[bin]]
-name = "ccc-i686"
-path = "src/bin/ccc_i686.rs"
-
 [features]
 # Allow GCC as a linker fallback. When enabled and GCC is used, a warning is printed.
 gcc_linker = []
