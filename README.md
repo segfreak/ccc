@@ -24,17 +24,6 @@ Claude's C Compiler produces ELF executables without any external toolchain.
 cargo build --release
 ```
 
-This produces five binaries in `target/release/`, all compiled from the same
-source. The target architecture is selected by the binary name at runtime:
-
-| Binary | Target |
-|--------|--------|
-| `ccc` | x86-64 (default) |
-| `ccc-x86` | x86-64 |
-| `ccc-arm` | AArch64 |
-| `ccc-riscv` | RISC-V 64 |
-| `ccc-i686` | i686 (32-bit x86) |
-
 ## Quick Start
 
 Compile and run a simple C program:
