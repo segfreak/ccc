@@ -16,6 +16,8 @@
 /// - Scalar math (SqrtF32, SqrtF64, FabsF32, FabsF64)
 /// - Frame/return address builtins
 
+use std::fmt;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum IntrinsicOp {
     /// Memory fence operations (no dest, no args beyond optional ptr)
@@ -222,5 +224,94 @@ impl IntrinsicOp {
             IntrinsicOp::Pinsrb128 | IntrinsicOp::Pextrb128 |
             IntrinsicOp::Pinsrq128 | IntrinsicOp::Pextrq128
         )
+    }
+}
+
+impl fmt::Display for IntrinsicOp {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let s = match self {
+            IntrinsicOp::Lfence => "lfence",
+            IntrinsicOp::Mfence => "mfence",
+            IntrinsicOp::Sfence => "sfence",
+            IntrinsicOp::Pause => "pause",
+            IntrinsicOp::Clflush => "clflush",
+            IntrinsicOp::Movnti => "movnti",
+            IntrinsicOp::Movnti64 => "movnti64",
+            IntrinsicOp::Movntdq => "movntdq",
+            IntrinsicOp::Movntpd => "movntpd",
+            IntrinsicOp::Loaddqu => "loaddqu",
+            IntrinsicOp::Storedqu => "storedqu",
+            IntrinsicOp::Pcmpeqb128 => "pcmpeqb128",
+            IntrinsicOp::Pcmpeqd128 => "pcmpeqd128",
+            IntrinsicOp::Psubusb128 => "psubusb128",
+            IntrinsicOp::Psubsb128 => "psubsb128",
+            IntrinsicOp::Por128 => "por128",
+            IntrinsicOp::Pand128 => "pand128",
+            IntrinsicOp::Pxor128 => "pxor128",
+            IntrinsicOp::Pmovmskb128 => "pmovmskb128",
+            IntrinsicOp::SetEpi8 => "set_epi8",
+            IntrinsicOp::SetEpi32 => "set_epi32",
+            IntrinsicOp::Crc32_8 => "crc32_8",
+            IntrinsicOp::Crc32_16 => "crc32_16",
+            IntrinsicOp::Crc32_32 => "crc32_32",
+            IntrinsicOp::Crc32_64 => "crc32_64",
+            IntrinsicOp::FrameAddress => "frame_address",
+            IntrinsicOp::ReturnAddress => "return_address",
+            IntrinsicOp::ThreadPointer => "thread_pointer",
+            IntrinsicOp::SqrtF32 => "sqrt_f32",
+            IntrinsicOp::SqrtF64 => "sqrt_f64",
+            IntrinsicOp::FabsF32 => "fabs_f32",
+            IntrinsicOp::FabsF64 => "fabs_f64",
+            IntrinsicOp::Aesenc128 => "aesenc128",
+            IntrinsicOp::Aesenclast128 => "aesenclast128",
+            IntrinsicOp::Aesdec128 => "aesdec128",
+            IntrinsicOp::Aesdeclast128 => "aesdeclast128",
+            IntrinsicOp::Aesimc128 => "aesimc128",
+            IntrinsicOp::Aeskeygenassist128 => "aeskeygenassist128",
+            IntrinsicOp::Pclmulqdq128 => "pclmulqdq128",
+            IntrinsicOp::Pslldqi128 => "pslldqi128",
+            IntrinsicOp::Psrldqi128 => "psrldqi128",
+            IntrinsicOp::Psllqi128 => "psllqi128",
+            IntrinsicOp::Psrlqi128 => "psrlqi128",
+            IntrinsicOp::Pshufd128 => "pshufd128",
+            IntrinsicOp::Loadldi128 => "loadldi128",
+            IntrinsicOp::Paddw128 => "paddw128",
+            IntrinsicOp::Psubw128 => "psubw128",
+            IntrinsicOp::Pmulhw128 => "pmulhw128",
+            IntrinsicOp::Pmaddwd128 => "pmaddwd128",
+            IntrinsicOp::Pcmpgtw128 => "pcmpgtw128",
+            IntrinsicOp::Pcmpgtb128 => "pcmpgtb128",
+            IntrinsicOp::Psllwi128 => "psllwi128",
+            IntrinsicOp::Psrlwi128 => "psrlwi128",
+            IntrinsicOp::Psrawi128 => "psrawi128",
+            IntrinsicOp::Psradi128 => "psradi128",
+            IntrinsicOp::Pslldi128 => "pslldi128",
+            IntrinsicOp::Psrldi128 => "psrldi128",
+            IntrinsicOp::Paddd128 => "paddd128",
+            IntrinsicOp::Psubd128 => "psubd128",
+            IntrinsicOp::Packssdw128 => "packssdw128",
+            IntrinsicOp::Packsswb128 => "packsswb128",
+            IntrinsicOp::Packuswb128 => "packuswb128",
+            IntrinsicOp::Punpcklbw128 => "punpcklbw128",
+            IntrinsicOp::Punpckhbw128 => "punpckhbw128",
+            IntrinsicOp::Punpcklwd128 => "punpcklwd128",
+            IntrinsicOp::Punpckhwd128 => "punpckhwd128",
+            IntrinsicOp::SetEpi16 => "set_epi16",
+            IntrinsicOp::Pinsrw128 => "pinsrw128",
+            IntrinsicOp::Pextrw128 => "pextrw128",
+            IntrinsicOp::Storeldi128 => "storeldi128",
+            IntrinsicOp::Cvtsi128Si32 => "cvtsi128_si32",
+            IntrinsicOp::Cvtsi32Si128 => "cvtsi32_si128",
+            IntrinsicOp::Cvtsi128Si64 => "cvtsi128_si64",
+            IntrinsicOp::Pshuflw128 => "pshuflw128",
+            IntrinsicOp::Pshufhw128 => "pshufhw128",
+            IntrinsicOp::Pinsrd128 => "pinsrd128",
+            IntrinsicOp::Pextrd128 => "pextrd128",
+            IntrinsicOp::Pinsrb128 => "pinsrb128",
+            IntrinsicOp::Pextrb128 => "pextrb128",
+            IntrinsicOp::Pinsrq128 => "pinsrq128",
+            IntrinsicOp::Pextrq128 => "pextrq128",
+        };
+        f.write_str(s)
     }
 }

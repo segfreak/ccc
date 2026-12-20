@@ -3,6 +3,8 @@
 //! Each enum carries its own evaluation methods (eval_i64, eval_i128, eval_f64)
 //! for use by constant folding and simplification passes.
 
+use std::fmt;
+
 /// Atomic read-modify-write operations.
 #[derive(Debug, Clone, Copy)]
 pub enum AtomicRmwOp {
@@ -216,5 +218,88 @@ impl IrCmpOp {
             IrCmpOp::Sgt | IrCmpOp::Ugt => lhs > rhs,
             IrCmpOp::Sge | IrCmpOp::Uge => lhs >= rhs,
         }
+    }
+}
+
+impl fmt::Display for AtomicRmwOp {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let s = match self {
+            AtomicRmwOp::Add => "add",
+            AtomicRmwOp::Sub => "sub",
+            AtomicRmwOp::And => "and",
+            AtomicRmwOp::Or => "or",
+            AtomicRmwOp::Xor => "xor",
+            AtomicRmwOp::Nand => "nand",
+            AtomicRmwOp::Xchg => "xchg",
+            AtomicRmwOp::TestAndSet => "test_and_set",
+        };
+        f.write_str(s)
+    }
+}
+
+impl fmt::Display for AtomicOrdering {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let s = match self {
+            AtomicOrdering::Relaxed => "relaxed",
+            AtomicOrdering::Acquire => "acquire",
+            AtomicOrdering::Release => "release",
+            AtomicOrdering::AcqRel => "acq_rel",
+            AtomicOrdering::SeqCst => "seq_cst",
+        };
+        f.write_str(s)
+    }
+}
+
+impl fmt::Display for IrBinOp {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let s = match self {
+            IrBinOp::Add => "add",
+            IrBinOp::Sub => "sub",
+            IrBinOp::Mul => "mul",
+            IrBinOp::SDiv => "sdiv",
+            IrBinOp::UDiv => "udiv",
+            IrBinOp::SRem => "srem",
+            IrBinOp::URem => "urem",
+            IrBinOp::And => "and",
+            IrBinOp::Or => "or",
+            IrBinOp::Xor => "xor",
+            IrBinOp::Shl => "shl",
+            IrBinOp::AShr => "ashr",
+            IrBinOp::LShr => "lshr",
+        };
+        f.write_str(s)
+    }
+}
+
+impl fmt::Display for IrUnaryOp {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let s = match self {
+            IrUnaryOp::Neg => "neg",
+            IrUnaryOp::Not => "not",
+            IrUnaryOp::Clz => "clz",
+            IrUnaryOp::Ctz => "ctz",
+            IrUnaryOp::Bswap => "bswap",
+            IrUnaryOp::Popcount => "popcount",
+            IrUnaryOp::IsConstant => "is_constant",
+        };
+        f.write_str(s)
+    }
+}
+
+impl fmt::Display for IrCmpOp {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let s = match self {
+            IrCmpOp::Eq => "eq",
+            IrCmpOp::Ne => "ne",
+            IrCmpOp::Slt => "slt",
+            IrCmpOp::Sle => "sle",
+            IrCmpOp::Sgt => "sgt",
+            IrCmpOp::Sge => "sge",
+            IrCmpOp::Ult => "ult",
+            IrCmpOp::Ule => "ule",
+            IrCmpOp::Ugt => "ugt",
+            IrCmpOp::Uge => "uge",
+        };
+        f.write_str(s)
     }
 }

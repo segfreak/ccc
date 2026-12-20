@@ -1739,29 +1739,29 @@ fn dump_function_ir(func: &IrFunction, context: &str) {
 fn format_operand(op: &Operand) -> String {
     match op {
         Operand::Value(v) => format!("v{}", v.0),
-        Operand::Const(c) => format!("{:?}", c),
+        Operand::Const(c) => format!("{}", c),
     }
 }
 
 fn format_instruction(inst: &Instruction) -> String {
     match inst {
         Instruction::Alloca { dest, ty, size, align, .. } => {
-            format!("v{} = alloca {:?} size={} align={}", dest.0, ty, size, align)
+            format!("v{} = alloca {} size={} align={}", dest.0, ty, size, align)
         }
         Instruction::Store { val, ptr, ty, .. } => {
-            format!("store {:?} {} -> v{}", ty, format_operand(val), ptr.0)
+            format!("store {} {} -> v{}", ty, format_operand(val), ptr.0)
         }
         Instruction::Load { dest, ptr, ty, .. } => {
-            format!("v{} = load {:?} v{}", dest.0, ty, ptr.0)
+            format!("v{} = load {} v{}", dest.0, ty, ptr.0)
         }
         Instruction::BinOp { dest, op, lhs, rhs, ty } => {
-            format!("v{} = {:?} {:?} {}, {}", dest.0, op, ty, format_operand(lhs), format_operand(rhs))
+            format!("v{} = {} {} {}, {}", dest.0, op, ty, format_operand(lhs), format_operand(rhs))
         }
         Instruction::UnaryOp { dest, op, src, ty } => {
-            format!("v{} = {:?} {:?} {}", dest.0, op, ty, format_operand(src))
+            format!("v{} = {} {} {}", dest.0, op, ty, format_operand(src))
         }
         Instruction::Cmp { dest, op, lhs, rhs, ty } => {
-            format!("v{} = cmp {:?} {:?} {}, {}", dest.0, op, ty, format_operand(lhs), format_operand(rhs))
+            format!("v{} = cmp {} {} {}, {}", dest.0, op, ty, format_operand(lhs), format_operand(rhs))
         }
         Instruction::Call { func, info } => {
             let args_str: Vec<String> = info.args.iter().map(format_operand).collect();
@@ -1772,19 +1772,19 @@ fn format_instruction(inst: &Instruction) -> String {
             }
         }
         Instruction::Cast { dest, src, from_ty, to_ty } => {
-            format!("v{} = cast {:?}->{:?} {}", dest.0, from_ty, to_ty, format_operand(src))
+            format!("v{} = cast {} -> {} {}", dest.0, from_ty, to_ty, format_operand(src))
         }
         Instruction::Copy { dest, src } => {
             format!("v{} = copy {}", dest.0, format_operand(src))
         }
         Instruction::GetElementPtr { dest, base, offset, ty } => {
-            format!("v{} = gep {:?} v{}, {}", dest.0, ty, base.0, format_operand(offset))
+            format!("v{} = gep {} v{}, {}", dest.0, ty, base.0, format_operand(offset))
         }
         Instruction::Phi { dest, ty, incoming } => {
             let inc_str: Vec<String> = incoming.iter()
                 .map(|(op, bid)| format!("[{}, .L{}]", format_operand(op), bid.0))
                 .collect();
-            format!("v{} = phi {:?} {}", dest.0, ty, inc_str.join(", "))
+            format!("v{} = phi {} {}", dest.0, ty, inc_str.join(", "))
         }
         Instruction::GlobalAddr { dest, name } => {
             format!("v{} = globaladdr @{}", dest.0, name)
@@ -1793,7 +1793,7 @@ fn format_instruction(inst: &Instruction) -> String {
             format!("memcpy v{}, v{}, {}", dest.0, src.0, size)
         }
         Instruction::Select { dest, cond, true_val, false_val, ty } => {
-            format!("v{} = select {:?} {}, {}, {}", dest.0, ty, format_operand(cond), format_operand(true_val), format_operand(false_val))
+            format!("v{} = select {} {}, {}, {}", dest.0, ty, format_operand(cond), format_operand(true_val), format_operand(false_val))
         }
         _ => format!("{:?}", inst),
     }

@@ -243,6 +243,12 @@ pub fn allocate_registers(
     // resolve_slot_addr() directly (not register-aware).
     remove_ineligible_operands(func, &mut eligible, config);
 
+    // Copy coalescing: if a Copy has a register-assigned source, prefer the
+    // destination interval for that same physical register.  This avoids
+    // redundant register-to-register moves and helps copy chains stay in one
+    // register for their lifetime.
+    let copy_sources = collect_copy_sources(func);
+
     let call_points = &liveness.call_points;
 
     // Phase 1: Callee-saved registers for call-spanning values.
@@ -256,7 +262,17 @@ pub fn allocate_registers(
     let mut used_regs_set: FxHashSet<u8> = FxHashSet::default();
 
     for interval in &candidates {
-        if let Some(reg_idx) = find_best_callee_reg(&reg_free_until, interval.start, &config.available_regs, &used_regs_set) {
+        if let Some(reg_idx) = find_coalesced_callee_reg(
+            &reg_free_until,
+            interval,
+            &config.available_regs,
+            &copy_sources,
+            &assignments,
+        ) {
+            reg_free_until[reg_idx] = interval.end + 1;
+            assignments.insert(interval.value_id, config.available_regs[reg_idx]);
+            used_regs_set.insert(config.available_regs[reg_idx].0);
+        } else if let Some(reg_idx) = find_best_callee_reg(&reg_free_until, interval.start, &config.available_regs, &used_regs_set) {
             reg_free_until[reg_idx] = interval.end + 1;
             assignments.insert(interval.value_id, config.available_regs[reg_idx]);
             used_regs_set.insert(config.available_regs[reg_idx].0);
@@ -276,15 +292,23 @@ pub fn allocate_registers(
         let mut caller_free_until: Vec<u32> = vec![0; num_caller_regs];
 
         for interval in &caller_candidates {
-            let mut best: Option<usize> = None;
-            let mut best_free_time: u32 = u32::MAX;
+            let mut best: Option<usize> = find_coalesced_caller_reg(
+                &caller_free_until,
+                interval,
+                &config.caller_saved_regs,
+                &copy_sources,
+                &assignments,
+            );
 
-            for (i, &free_until) in caller_free_until.iter().enumerate() {
-                if free_until <= interval.start
-                    && (best.is_none() || free_until < best_free_time) {
-                        best = Some(i);
-                        best_free_time = free_until;
+            if best.is_none() {
+                let mut best_free_time: u32 = u32::MAX;
+                for (i, &free_until) in caller_free_until.iter().enumerate() {
+                    if free_until <= interval.start
+                        && (best.is_none() || free_until < best_free_time) {
+                            best = Some(i);
+                            best_free_time = free_until;
                     }
+                }
             }
 
             if let Some(reg_idx) = best {
@@ -305,7 +329,17 @@ pub fn allocate_registers(
         );
 
         for interval in &spillover_candidates {
-            if let Some(reg_idx) = find_best_callee_reg(&reg_free_until, interval.start, &config.available_regs, &used_regs_set) {
+            if let Some(reg_idx) = find_coalesced_callee_reg(
+                &reg_free_until,
+                interval,
+                &config.available_regs,
+                &copy_sources,
+                &assignments,
+            ) {
+                reg_free_until[reg_idx] = interval.end + 1;
+                assignments.insert(interval.value_id, config.available_regs[reg_idx]);
+                used_regs_set.insert(config.available_regs[reg_idx].0);
+            } else if let Some(reg_idx) = find_best_callee_reg(&reg_free_until, interval.start, &config.available_regs, &used_regs_set) {
                 reg_free_until[reg_idx] = interval.end + 1;
                 assignments.insert(interval.value_id, config.available_regs[reg_idx]);
                 used_regs_set.insert(config.available_regs[reg_idx].0);
@@ -571,3 +605,128 @@ fn find_best_callee_reg(
 
     best_already_used.or(best_new)
 }
+
+/// Find a callee-saved register for an interval, preferring registers
+/// that are already in use (to minimize prologue/epilogue save/restore cost).
+///
+/// This is a variant of find_best_callee_reg that takes an interval
+/// (LiveInterval) instead of separate start/end times. It also considers
+/// the register currently assigned to the interval (if any), and prefers
+/// that register to avoid unnecessary spills/reloads.
+///
+/// Returns the index into `available_regs` of the chosen register, or None
+/// if no register is free at the interval's start point.
+fn find_coalesced_callee_reg(
+    reg_free_until: &[u32],
+    interval: &LiveInterval,
+    available_regs: &[PhysReg],
+    copy_sources: &FxHashMap<u32, u32>,
+    assignments: &FxHashMap<u32, PhysReg>,
+) -> Option<usize> {
+    let source_id = copy_sources.get(&interval.value_id)?;
+    let source_reg = assignments.get(source_id)?;
+
+    available_regs.iter().enumerate().find_map(|(idx, &reg)| {
+        (reg == *source_reg && reg_free_until[idx] <= interval.start).then_some(idx)
+    })
+}
+
+/// Find a caller-saved register for an interval, preferring registers
+/// that are already in use (to minimize prologue/epilogue save/restore cost).
+///
+/// This is a variant of find_best_callee_reg that takes an interval
+/// (LiveInterval) instead of separate start/end times. It also considers
+/// the register currently assigned to the interval (if any), and prefers
+/// that register to avoid unnecessary spills/reloads.
+///
+/// Returns the index into `caller_saved_regs` of the chosen register, or None
+/// if no register is free at the interval's start point.
+fn find_coalesced_caller_reg(
+    reg_free_until: &[u32],
+    interval: &LiveInterval,
+    caller_saved_regs: &[PhysReg],
+    copy_sources: &FxHashMap<u32, u32>,
+    assignments: &FxHashMap<u32, PhysReg>,
+) -> Option<usize> {
+    let source_id = copy_sources.get(&interval.value_id)?;
+    let source_reg = assignments.get(source_id)?;
+
+    caller_saved_regs.iter().enumerate().find_map(|(idx, &reg)| {
+        (reg == *source_reg && reg_free_until[idx] <= interval.start).then_some(idx)
+    })
+}
+
+/// Collect direct value-to-value Copy edges for register coalescing.
+/// Copy chains are represented as `dest -> source` so allocation of the source
+/// can influence allocation of the destination.
+fn collect_copy_sources(func: &IrFunction) -> FxHashMap<u32, u32> {
+    let mut copy_sources = FxHashMap::default();
+    for block in &func.blocks {
+        for inst in &block.instructions {
+            if let Instruction::Copy { dest, src: Operand::Value(src) } = inst {
+                copy_sources.insert(dest.0, src.0);
+            }
+        }
+    }
+    copy_sources
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ir::reexports::{BasicBlock, BlockId, Terminator};
+
+    #[test]
+    fn copy_sources_collect_direct_value_copies() {
+        let mut func = IrFunction::new("test".to_string(), IrType::I32, vec![], false);
+        func.blocks.push(BasicBlock {
+            label: BlockId(0),
+            instructions: vec![Instruction::Copy {
+                dest: crate::ir::reexports::Value(2),
+                src: Operand::Value(crate::ir::reexports::Value(1)),
+            }],
+            terminator: Terminator::Return(None),
+            source_spans: vec![],
+        });
+
+        let copy_sources = collect_copy_sources(&func);
+        assert_eq!(copy_sources.get(&2), Some(&1));
+    }
+
+    #[test]
+    fn callee_coalescing_prefers_assigned_source_register() {
+        let copy_sources = FxHashMap::from_iter([(2_u32, 1_u32)]);
+        let assignments = FxHashMap::from_iter([(1_u32, PhysReg(12))]);
+        let interval = LiveInterval { start: 3, end: 8, value_id: 2 };
+        let available = [PhysReg(11), PhysReg(12), PhysReg(13)];
+
+        let idx = find_coalesced_callee_reg(
+            &[0, 0, 0],
+            &interval,
+            &available,
+            &copy_sources,
+            &assignments,
+        );
+
+        assert_eq!(idx, Some(1));
+    }
+
+    #[test]
+    fn caller_coalescing_prefers_assigned_source_register() {
+        let copy_sources = FxHashMap::from_iter([(2_u32, 1_u32)]);
+        let assignments = FxHashMap::from_iter([(1_u32, PhysReg(10))]);
+        let interval = LiveInterval { start: 4, end: 9, value_id: 2 };
+        let caller_regs = [PhysReg(11), PhysReg(10)];
+
+        let idx = find_coalesced_caller_reg(
+            &[0, 0],
+            &interval,
+            &caller_regs,
+            &copy_sources,
+            &assignments,
+        );
+
+        assert_eq!(idx, Some(1));
+    }
+}
+

@@ -28,16 +28,16 @@ use super::ops::{AtomicOrdering, AtomicRmwOp, IrBinOp, IrCmpOp, IrUnaryOp};
 pub struct BlockId(pub u32);
 
 impl BlockId {
-    /// Format this block ID as an assembly label (e.g., ".LBB5").
+    /// Format this block ID as an assembly label (e.g., ".L5").
     #[inline]
     pub fn as_label(&self) -> String {
-        format!(".LBB{}", self.0)
+        format!(".L{}", self.0)
     }
 }
 
 impl std::fmt::Display for BlockId {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, ".LBB{}", self.0)
+        write!(f, ".L{}", self.0)
     }
 }
 
@@ -571,7 +571,7 @@ impl Display for Operand {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         match self {
             Self::Value(value) => Display::fmt(value, f),
-            Self::Const(value) => write!(f, "{value:?}"),
+            Self::Const(value) => write!(f, "{value}"),
         }
     }
 }
@@ -678,7 +678,7 @@ impl Display for Instruction {
                 ty,
             } => {
                 dest(f, *d)?;
-                write!(f, "{op:?} {ty} {lhs}, {rhs}")?;
+                write!(f, "{op} {ty} {lhs}, {rhs}")?;
             }
 
             UnaryOp {
@@ -688,7 +688,7 @@ impl Display for Instruction {
                 ty,
             } => {
                 dest(f, *d)?;
-                write!(f, "{op:?} {ty} {src}")?;
+                write!(f, "{op} {ty} {src}")?;
             }
 
             Cmp {
@@ -699,7 +699,7 @@ impl Display for Instruction {
                 ty,
             } => {
                 dest(f, *d)?;
-                write!(f, "cmp {op:?} {ty} {lhs}, {rhs}")?;
+                write!(f, "cmp {op} {ty} {lhs}, {rhs}")?;
             }
 
             Call { func, info } => {
@@ -800,7 +800,7 @@ impl Display for Instruction {
                 dest(f, *d)?;
                 write!(
                     f,
-                    "atomicrmw {op:?} {ty} {ptr}, {val} {ordering:?}"
+                    "atomicrmw {op} {ty} {ptr}, {val} {ordering:?}"
                 )?;
             }
 
@@ -818,8 +818,8 @@ impl Display for Instruction {
                 write!(
                     f,
                     "cmpxchg {ty} {ptr}, {expected}, {desired} \
-                     success {success_ordering:?} \
-                     failure {failure_ordering:?}"
+                     success {success_ordering} \
+                     failure {failure_ordering}"
                 )?;
 
                 if *returns_bool {
@@ -834,7 +834,7 @@ impl Display for Instruction {
                 ordering,
             } => {
                 dest(f, *d)?;
-                write!(f, "atomic_load {ty} {ptr} {ordering:?}")?;
+                write!(f, "atomic_load {ty} {ptr} {ordering}")?;
             }
 
             AtomicStore {
@@ -845,12 +845,12 @@ impl Display for Instruction {
             } => {
                 write!(
                     f,
-                    "atomic_store {ty} {ptr}, {val} {ordering:?}"
+                    "atomic_store {ty} {ptr}, {val} {ordering}"
                 )?;
             }
 
             Fence { ordering } => {
-                write!(f, "fence {ordering:?}")?;
+                write!(f, "fence {ordering}")?;
             }
 
             Phi {
@@ -995,7 +995,7 @@ impl Display for Instruction {
                     dest(f, *d)?;
                 }
 
-                write!(f, "intrinsic {op:?}(")?;
+                write!(f, "intrinsic {op}(")?;
 
                 for (i, arg) in args.iter().enumerate() {
                     if i != 0 {

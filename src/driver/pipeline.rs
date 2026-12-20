@@ -1150,10 +1150,6 @@ impl Driver {
             eprintln!("Lowered to {} IR functions", module.functions.len());
         }
 
-        if dump_ir {
-            eprintln!("{}", module)
-        }
-
         // Run optimization passes
         let t5 = std::time::Instant::now();
         promote_allocas(&mut module);
@@ -1172,6 +1168,11 @@ impl Driver {
         eliminate_phis(&mut module);
         if time_phases {
             eprintln!("[TIME] phi elimination: {:.3}s", t7.elapsed().as_secs_f64());
+        }
+
+
+        if dump_ir {
+            eprintln!("{}", module)
         }
 
         // Note: we intentionally do NOT run copy_prop after phi elimination.
